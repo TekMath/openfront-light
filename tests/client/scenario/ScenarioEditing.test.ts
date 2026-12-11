@@ -711,9 +711,7 @@ test("a brush stroke reaches the engine in batches, and undo takes it all back",
   expectEngineHolds(live.runner, doc);
 });
 
-// openfront-light: each case replays a document, about 4-6 s under coverage
-// on this fork's GitHub runners, over Vitest's 5 s default (CLAUDE.md entry 12).
-describe("settings", { timeout: 30_000 }, () => {
+describe("settings", () => {
   test("a change is one undo step, and reaches the engine only through what it removes", async () => {
     const doc = built();
     const original = copy(doc);
