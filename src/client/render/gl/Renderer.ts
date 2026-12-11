@@ -93,6 +93,8 @@ const SAM_RADIUS_GHOST_TYPES = new Set([
   "City",
   "Atom Bomb",
   "Hydrogen Bomb",
+  // openfront-light: SAMs shoot troop planes down too.
+  "Troop Plane",
 ]);
 
 /** Subset for build-button hover — excludes City/Silo (SAM radii irrelevant). */
@@ -100,6 +102,8 @@ const SAM_RADIUS_HIGHLIGHT_TYPES = new Set([
   "SAM Launcher",
   "Atom Bomb",
   "Hydrogen Bomb",
+  // openfront-light
+  "Troop Plane",
 ]);
 
 const GRID_VIEW_KEY = "renderer:grid_view_enabled";

@@ -47,12 +47,15 @@ export type Intent =
   | KickPlayerIntent
   | TogglePauseIntent
   | UpdateGameConfigIntent
-  | ToggleGameStartTimer;
+  | ToggleGameStartTimer
+  // openfront-light: troop plane (changelog entry 14).
+  | TroopPlaneIntent;
 
 export type AttackIntent = z.infer<typeof AttackIntentSchema>;
 export type CancelAttackIntent = z.infer<typeof CancelAttackIntentSchema>;
 export type SpawnIntent = z.infer<typeof SpawnIntentSchema>;
 export type BoatAttackIntent = z.infer<typeof BoatAttackIntentSchema>;
+export type TroopPlaneIntent = z.infer<typeof TroopPlaneIntentSchema>;
 export type EmbargoAllIntent = z.infer<typeof EmbargoAllIntentSchema>;
 export type CancelBoatIntent = z.infer<typeof CancelBoatIntentSchema>;
 export type AllianceRequestIntent = z.infer<typeof AllianceRequestIntentSchema>;
@@ -442,6 +445,14 @@ export const BoatAttackIntentSchema = z.object({
   dst: zb.uint(),
 });
 
+// openfront-light: send a troop plane (changelog entry 14).
+export const TroopPlaneIntentSchema = z.object({
+  type: z.literal("troop_plane"),
+  // Fractional like the boat's: attackRatio * troops().
+  troops: zb.float({ min: 0 }),
+  dst: zb.uint(),
+});
+
 export const AllianceRequestIntentSchema = z.object({
   type: z.literal("allianceRequest"),
   recipient: MappedID,
@@ -597,6 +608,8 @@ export const IntentSchema = z.compile(
     TogglePauseIntentSchema,
     UpdateGameConfigIntentSchema,
     ToggleGameStartTimerIntentSchema,
+    // openfront-light: last, so upstream intents keep their wire tags.
+    TroopPlaneIntentSchema,
   ]),
 );
 

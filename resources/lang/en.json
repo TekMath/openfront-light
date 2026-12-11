@@ -227,6 +227,7 @@
       "missile_silo": "Used to launch nukes",
       "port": "Sends trade ships to generate gold",
       "sam_launcher": "Defends against incoming nukes",
+      "troop_plane": "Drops your selected troops at the target point",
       "warship": "Captures trade ships, destroys ships and boats"
     },
     "not_enough_money": "Not enough money",
@@ -1300,6 +1301,7 @@
     "sent_troops_to_player": "Sent {troops} troops to {name}",
     "time_to_answer": "{seconds, plural, one {# second} other {# seconds}} to answer",
     "trade_ship_captured": "Your trade ship was captured by {name}",
+    "troop_plane_inbound": "Airborne troops incoming from {name} ({troops})",
     "unit_destroyed": "Your {unit} was destroyed",
     "unit_voluntarily_deleted": "Unit voluntarily deleted",
     "wants_to_renew_alliance": "{name} wants to renew your alliance"
@@ -1643,6 +1645,7 @@
     "build_port_desc": "Can only be built near water. Allows building Warships. Automatically sends trade ships between ports of your country and other countries (except when trade is stopped), giving gold to both sides. Trade with a player stops automatically when you attack or are attacked by a player. It resumes after 5 minutes or if you become allies. You can manually toggle trading with \"Stop trading\" or \"Start trading\".",
     "build_sam_desc": "Can intercept enemy missiles in its 100 pixel range. The SAM has a 7.5 second cooldown.",
     "build_silo_desc": "Allows launching missiles.",
+    "build_troop_plane_desc": "Flies the troops set by your attack ratio straight to any land tile you could attack, and drops them there to attack from that point. Costs 1M gold and needs no building: it takes off from your border closest to the target. SAM Launchers can shoot it down, and every troop on board is lost. The drop point holds as long as you keep it, even deep in enemy land.",
     "build_warship_desc": "Patrols in an area, capturing enemy trade ships and destroying their Boats (transport ships) and Warships. Spawns from the nearest Port and patrols the area you first clicked to build it. You can control Warships by attack-clicking on them (see action Attack under Hotkeys) and then attack-clicking the new area you want them to move to. Warships can level up (max level 3) by capturing enemy trade ships and destroying their transport boats and Warships. Leveling up increases the Warship's damage and health.",
     "drag": "drag",
     "exit_confirmation": "Are you sure you want to exit the game?",
@@ -3566,6 +3569,7 @@
     "missile_silo": "Missile Silo",
     "port": "Port",
     "sam_launcher": "SAM Launcher",
+    "troop_plane": "Troop Plane",
     "warship": "Warship"
   },
   "update_available": {
@@ -3633,6 +3637,7 @@
     "build_sam_launcher": "Build SAM Launcher",
     "build_scroll_modifier": "Build Scroll Modifier",
     "build_scroll_modifier_desc": "Hold this key and scroll to change build amount.",
+    "build_troop_plane": "Send Troop Plane",
     "build_warship": "Build Warship",
     "camera_movement": "Camera Movement",
     "center_camera": "Center Camera",

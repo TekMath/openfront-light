@@ -26,6 +26,9 @@
  *   Col 9: Train Engine (5×5)
  *   Col 10: Train Carriage (5×5)
  *   Col 11: Train Carriage Loaded (5×5)
+ *   Col 12: Troop Plane (11×11) — openfront-light: not in the atlas file,
+ *           drawn into an extra column at load time (drawTroopPlaneCell),
+ *           and the only sprite rotated, to face its heading.
  *
  * Data flow:
  *   FrameSnapshot.units → filter by typeToAtlasIdx → instance VBO → GPU
@@ -47,6 +50,7 @@ import {
   UT_TRADE_SHIP,
   UT_TRAIN,
   UT_TRANSPORT,
+  UT_TROOP_PLANE,
   UT_WARSHIP,
 } from "../../types";
 import { DynamicInstanceBuffer } from "../DynamicBuffer";
@@ -85,9 +89,17 @@ const UNIT_ORDER = [
   "TrainEngine",
   "TrainCarriage",
   "TrainCarriageLoaded",
+  // openfront-light: drawn at load time, see drawTroopPlaneCell.
+  UT_TROOP_PLANE,
 ] as const;
 
 const ATLAS_COLS = UNIT_ORDER.length;
+
+/** Columns of the atlas file itself; the troop plane column is appended. */
+const ATLAS_FILE_COLS = ATLAS_COLS - 1;
+
+/** Atlas column of the troop plane — the one sprite rotated to its heading. */
+const TROOP_PLANE_COL = UNIT_ORDER.indexOf(UT_TROOP_PLANE);
 
 /** Atlas column of the hydrogen bomb — drives the GPU glow halo. */
 const HYDROGEN_BOMB_COL = UNIT_ORDER.indexOf(UT_HYDROGEN_BOMB);
@@ -109,7 +121,8 @@ const TRAIN_FIRST_COL = UNIT_ORDER.indexOf("TrainEngine");
  *   uint8 atlasIdx         —  1 byte  (atlas column 0–11)
  *   uint8 flags            —  1 byte  (0 = normal, 1 = flicker, 2 = angry, 3 = trade-friendly, 4 = retreating, 5 = flicker-untargetable)
  *   uint8 flickerHash      —  1 byte  (per-instance flicker phase offset)
- *   1 byte padding         — aligns to 4-byte boundary
+ *   uint8 heading          —  1 byte  (troop plane only: 0–255 = one turn
+ *                                       clockwise from north; 0 otherwise)
  */
 const FLOATS_PER_INSTANCE = 4;
 const BYTES_PER_INSTANCE = FLOATS_PER_INSTANCE * 4;
@@ -141,6 +154,8 @@ const FLICKER_TYPES: ReadonlySet<string> = new Set([
 /** Missile/projectile types — rendered on top of structures in the layer order.
  *  Ground/sea units (boats, trains) render below structures. */
 const MISSILE_TYPES: ReadonlySet<string> = new Set([
+  // openfront-light: the troop plane flies over structures.
+  UT_TROOP_PLANE,
   UT_ATOM_BOMB,
   UT_HYDROGEN_BOMB,
   UT_MIRV,
@@ -186,9 +201,9 @@ function createUnitVao(
   gl.vertexAttribPointer(1, 3, gl.FLOAT, false, BYTES_PER_INSTANCE, 0);
   gl.vertexAttribDivisor(1, 1);
 
-  // Attribute 2: per-instance (atlasIdx, flags, flickerHash) — 3 uint8s at offset 12, converted to float
+  // Attribute 2: per-instance (atlasIdx, flags, flickerHash, heading) — 4 uint8s at offset 12, converted to float
   gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 3, gl.UNSIGNED_BYTE, false, BYTES_PER_INSTANCE, 12);
+  gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, false, BYTES_PER_INSTANCE, 12);
   gl.vertexAttribDivisor(2, 1);
 
   gl.bindVertexArray(null);
@@ -236,6 +251,9 @@ export class UnitPass {
   // (instanceIdx, lastX, lastY, x, y) recorded each tick, lerped into the
   // missile buffer in drawMissiles.
   private smoothSegs: number[] = [];
+  /** openfront-light: troop plane heading byte per unit id. */
+  private planeHeadings = new Map<number, number>();
+  private lastUnits: Map<number, UnitState> | null = null;
   private lastUnitsUpdateMs = 0;
   /** Simulation tick duration in ms (Config.msPerTick). */
   private tickIntervalMs: number;
@@ -290,7 +308,11 @@ export class UnitPass {
     // Compile shaders
     this.program = createProgram(
       gl,
-      shaderSrc(unitVertSrc, { ATLAS_COLS, HYDROGEN_BOMB_COL }),
+      shaderSrc(unitVertSrc, {
+        ATLAS_COLS,
+        HYDROGEN_BOMB_COL,
+        TROOP_PLANE_COL,
+      }),
       shaderSrc(unitFragSrc, {
         PALETTE_SIZE: getPaletteSize(),
         ATLAS_COLS,
@@ -399,7 +421,14 @@ export class UnitPass {
     await img.decode();
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      withTroopPlaneColumn(img),
+    );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   }
@@ -420,6 +449,7 @@ export class UnitPass {
     this.groundBuf.uint8[byteOff + 12] = atlasIdx;
     this.groundBuf.uint8[byteOff + 13] = flags;
     this.groundBuf.uint8[byteOff + 14] = flickerHashByte(x, y);
+    this.groundBuf.uint8[byteOff + 15] = 0;
     this.groundCount++;
   }
 
@@ -429,6 +459,7 @@ export class UnitPass {
     ownerID: number,
     atlasIdx: number,
     flags: number,
+    heading = 0,
   ): void {
     this.missileBuf.ensureCapacity(this.missileCount + 1);
     const off = this.missileCount * FLOATS_PER_INSTANCE;
@@ -439,7 +470,30 @@ export class UnitPass {
     this.missileBuf.uint8[byteOff + 12] = atlasIdx;
     this.missileBuf.uint8[byteOff + 13] = flags;
     this.missileBuf.uint8[byteOff + 14] = flickerHashByte(x, y);
+    this.missileBuf.uint8[byteOff + 15] = heading;
     this.missileCount++;
+  }
+
+  /**
+   * openfront-light: the troop plane's heading byte (0–255 = one turn
+   * clockwise from north), from its last step. Kept per unit so a plane
+   * that did not move this tick keeps facing the same way.
+   */
+  private planeHeading(unit: UnitState, x: number, y: number): number {
+    if (unit.lastPos !== unit.pos) {
+      const lx = unit.lastPos % this.mapW;
+      const ly = (unit.lastPos - lx) / this.mapW;
+      // atan2(dx, -dy): 0 = north, growing clockwise (y points down).
+      const turn = Math.atan2(x - lx, -(y - ly)) / (2 * Math.PI);
+      this.planeHeadings.set(unit.id, Math.round((turn + 1) * 256) & 0xff);
+    }
+    if (this.planeHeadings.size > 64) {
+      // Drop headings of planes that are gone.
+      for (const id of this.planeHeadings.keys()) {
+        if (!this.lastUnits?.has(id)) this.planeHeadings.delete(id);
+      }
+    }
+    return this.planeHeadings.get(unit.id) ?? 0;
   }
 
   setFrameTick(frameTick: number): void {
@@ -454,6 +508,7 @@ export class UnitPass {
     this.groundCount = 0;
     this.missileCount = 0;
     this.smoothSegs.length = 0;
+    this.lastUnits = units;
 
     for (const unit of units.values()) {
       if (!unit.isActive || unit.waitTicks > 0) continue;
@@ -525,15 +580,23 @@ export class UnitPass {
       const y = (unit.pos - x) / this.mapW;
 
       if (isMissile) {
+        const isPlane = atlasIdx === TROOP_PLANE_COL;
         if (
-          SMOOTHED_NUKE_TYPES.has(unit.unitType) &&
+          (SMOOTHED_NUKE_TYPES.has(unit.unitType) || isPlane) &&
           unit.lastPos !== unit.pos
         ) {
           const lx = unit.lastPos % this.mapW;
           const ly = (unit.lastPos - lx) / this.mapW;
           this.smoothSegs.push(this.missileCount, lx, ly, x, y);
         }
-        this.emitMissile(x, y, unit.ownerID, atlasIdx, flags);
+        this.emitMissile(
+          x,
+          y,
+          unit.ownerID,
+          atlasIdx,
+          flags,
+          isPlane ? this.planeHeading(unit, x, y) : 0,
+        );
 
         // Shells emit a second instance at lastPos (2-pixel trail effect)
         if (unit.unitType === UT_SHELL && unit.lastPos !== unit.pos) {
@@ -682,4 +745,81 @@ export class UnitPass {
     gl.deleteVertexArray(this.missileVao);
     gl.deleteTexture(this.atlasTex);
   }
+}
+
+// ---------------------------------------------------------------------------
+// openfront-light: troop plane sprite (changelog entry 14)
+// ---------------------------------------------------------------------------
+
+/** Atlas cell size in pixels (the file is ATLAS_FILE_COLS cells of 13×13). */
+const CELL = 13;
+
+/**
+ * The troop plane, top-down and nose up, as an 11×11 mask drawn at (1, 1) in
+ * its 13×13 cell. "#" is the body (180 band → owner territory colour), "s"
+ * the fuselage spine (130 band → mid colour); every empty pixel touching the
+ * body becomes the 70 band (owner border colour), the same banding as the
+ * other unit sprites.
+ */
+const TROOP_PLANE_MASK = [
+  ".....s.....",
+  "....#s#....",
+  "....#s#....",
+  "...##s##...",
+  ".####s####.",
+  "#####s#####",
+  "....#s#....",
+  "....#s#....",
+  "....#s#....",
+  "..###s###..",
+  "...........",
+];
+
+/** Gray value of each pixel of the plane's 13×13 cell (0 = transparent). */
+export function troopPlaneCellGrays(): number[] {
+  const grays = new Array<number>(CELL * CELL).fill(0);
+  const at = (x: number, y: number): string =>
+    TROOP_PLANE_MASK[y - 1]?.[x - 1] ?? ".";
+  for (let y = 0; y < CELL; y++) {
+    for (let x = 0; x < CELL; x++) {
+      const c = at(x, y);
+      if (c === "#") grays[y * CELL + x] = 180;
+      else if (c === "s") grays[y * CELL + x] = 130;
+      else if (
+        at(x - 1, y) !== "." ||
+        at(x + 1, y) !== "." ||
+        at(x, y - 1) !== "." ||
+        at(x, y + 1) !== "."
+      ) {
+        grays[y * CELL + x] = 70;
+      }
+    }
+  }
+  return grays;
+}
+
+/**
+ * The atlas file plus one column holding the troop plane. Falls back to the
+ * bare image when no 2D canvas is available (the plane then draws nothing).
+ */
+function withTroopPlaneColumn(
+  img: HTMLImageElement,
+): HTMLImageElement | HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = CELL * ATLAS_COLS;
+  canvas.height = CELL;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || img.width !== CELL * ATLAS_FILE_COLS) return img;
+  ctx.drawImage(img, 0, 0);
+  const cell = ctx.createImageData(CELL, CELL);
+  const grays = troopPlaneCellGrays();
+  for (let i = 0; i < grays.length; i++) {
+    if (grays[i] === 0) continue;
+    cell.data[i * 4] = grays[i];
+    cell.data[i * 4 + 1] = grays[i];
+    cell.data[i * 4 + 2] = grays[i];
+    cell.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(cell, CELL * TROOP_PLANE_COL, 0);
+  return canvas;
 }

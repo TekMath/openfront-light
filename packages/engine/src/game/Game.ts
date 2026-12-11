@@ -108,6 +108,14 @@ export interface UnitParamsMap {
 
   [UnitType.Factory]: Record<string, never>;
 
+  // openfront-light: flies like a nuke (a trajectory SAMs can intercept) and
+  // carries troops like a transport ship.
+  [UnitType.TroopPlane]: {
+    targetTile?: number;
+    trajectory: TileRef[];
+    troops: number;
+  };
+
   [UnitType.MissileSilo]: Record<string, never>;
 
   [UnitType.DefensePost]: Record<string, never>;
@@ -369,6 +377,15 @@ export interface Player extends PlayerLike {
   numTilesOwned(): number;
   conquer(tile: TileRef): void;
   relinquish(tile: TileRef): void;
+  /**
+   * openfront-light (changelog entry 14): drop tiles of this player's troop
+   * plane landings. The enclave around one is spared the "surrounded by a
+   * single player" annexation while the player holds the drop tile.
+   */
+  airheads(): readonly TileRef[];
+  addAirhead(tile: TileRef): void;
+  /** Forgets the airheads whose drop tile the player no longer holds. */
+  pruneAirheads(): void;
 
   // Resources & Troops
   gold(): Gold;

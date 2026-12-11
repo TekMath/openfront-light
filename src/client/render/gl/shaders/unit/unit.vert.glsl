@@ -5,7 +5,7 @@ layout(location = 0) in vec2 aPos;
 
 // Per-instance attributes
 layout(location = 1) in vec3 aInstPos;   // x, y, ownerID
-layout(location = 2) in vec3 aInstFlags; // atlasIdx, flags, flickerHash (uint8→float)
+layout(location = 2) in vec4 aInstFlags; // atlasIdx, flags, flickerHash, heading (uint8→float)
 
 uniform mat3  uCamera;
 
@@ -57,4 +57,16 @@ void main() {
   // Map the enlarged quad back to sprite cell space: the central 1/scale
   // portion is the sprite, anything outside [0,1] is glow-only margin.
   vCellUV = (aPos - 0.5) * scale + 0.5;
+
+  // openfront-light: the troop plane turns to face its heading (one turn
+  // clockwise from north per 256). Rotating the sampled cell, not the quad,
+  // keeps the quad axis-aligned; the corners that fall outside the cell are
+  // discarded by the fragment shader.
+  if (abs(atlasCol - float(TROOP_PLANE_COL)) < 0.5) {
+    float a = aInstFlags.w * (6.28318530718 / 256.0);
+    float c = cos(a);
+    float s = sin(a);
+    vec2 d = vCellUV - 0.5;
+    vCellUV = vec2(c * d.x + s * d.y, -s * d.x + c * d.y) + 0.5;
+  }
 }

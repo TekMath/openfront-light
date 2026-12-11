@@ -27,6 +27,8 @@ const INTERCEPTED_UNIT_TRANSLATION_KEYS: Partial<Record<UnitType, string>> = {
   [UnitType.AtomBomb]: "unit_type.atom_bomb",
   [UnitType.HydrogenBomb]: "unit_type.hydrogen_bomb",
   [UnitType.MIRVWarhead]: "unit_type.mirv",
+  // openfront-light
+  [UnitType.TroopPlane]: "unit_type.troop_plane",
 };
 
 export class SAMMissileExecution implements Execution {
@@ -64,6 +66,8 @@ export class SAMMissileExecution implements Execution {
       UnitType.AtomBomb,
       UnitType.HydrogenBomb,
       UnitType.MIRVWarhead,
+      // openfront-light: troop planes can be shot down too.
+      UnitType.TroopPlane,
     ];
     if (
       !this.target.isActive() ||

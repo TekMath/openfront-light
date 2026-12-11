@@ -39,7 +39,9 @@ import { TradeShipExecutionSnapshot } from "../execution/TradeShipExecution";
 import { TrainExecutionSnapshot } from "../execution/TrainExecution";
 import { TrainStationExecutionSnapshot } from "../execution/TrainStationExecution";
 import { TransportShipExecutionSnapshot } from "../execution/TransportShipExecution";
+// openfront-light: troop plane (changelog entry 14).
 import { TribeExecutionSnapshot } from "../execution/TribeExecution";
+import { TroopPlaneExecutionSnapshot } from "../execution/TroopPlaneExecution";
 import { UpgradeStructureExecutionSnapshot } from "../execution/UpgradeStructureExecution";
 import { WarshipExecutionSnapshot } from "../execution/WarshipExecution";
 import { WinCheckExecutionSnapshot } from "../execution/WinCheckExecution";
@@ -93,6 +95,7 @@ export const EXECUTION_SNAPSHOT_TYPES = [
   TrainExecutionSnapshot,
   TrainStationExecutionSnapshot,
   TransportShipExecutionSnapshot,
+  TroopPlaneExecutionSnapshot,
   TribeExecutionSnapshot,
   UpgradeStructureExecutionSnapshot,
   WarshipExecutionSnapshot,

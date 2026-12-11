@@ -75,6 +75,17 @@ const RETREATING_WORD =
 const RETREATING_MARK =
   "relative me-0.5 grid size-5.5 shrink-0 place-items-center text-white/70";
 
+/**
+ * Units listed like boats: transport ships and, in openfront-light, troop
+ * planes (changelog entry 14). Both carry troops to a target tile, both have
+ * a motion plan for the ETA, and both are announced to the target as a
+ * NAVAL_INVASION_INBOUND unit.
+ */
+function isTroopCarrier(unit: UnitView): boolean {
+  const type = unit.type();
+  return type === UnitType.TransportShip || type === UnitType.TroopPlane;
+}
+
 /** One line of the list: an attack or a boat, mine or coming at me. */
 interface AttackRow {
   // Keeps each row on its own element: a row that comes or goes between a
@@ -171,7 +182,7 @@ export class AttacksDisplay extends LitElement implements Controller {
     const resolvedIncomingBoats: UnitView[] = [];
     for (const unitID of this.incomingBoatIDs) {
       const unit = this.game.unit(unitID);
-      if (unit && unit.isActive() && unit.type() === UnitType.TransportShip) {
+      if (unit && unit.isActive() && isTroopCarrier(unit)) {
         resolvedIncomingBoats.push(unit);
       } else {
         this.incomingBoatIDs.delete(unitID);
@@ -192,9 +203,7 @@ export class AttacksDisplay extends LitElement implements Controller {
       .outgoingAttacks()
       .filter((a) => a.targetID === 0);
 
-    this.outgoingBoats = myPlayer
-      .units()
-      .filter((u) => u.type() === UnitType.TransportShip);
+    this.outgoingBoats = myPlayer.units().filter(isTroopCarrier);
 
     this.requestUpdate();
   }
@@ -272,7 +281,15 @@ export class AttacksDisplay extends LitElement implements Controller {
     return player?.displayName() ?? "";
   }
 
-  private renderBoatIcon(boat: UnitView) {
+  private renderBoatIcon(boat: UnitView, dir: AttackRow["dir"]) {
+    // openfront-light: a troop plane shows the plane icon of the bottom bar.
+    if (boat.type() === UnitType.TroopPlane) {
+      return html`<of-icon
+        name="troop-plane"
+        size=${ICON_SIZE.lead}
+        class=${ROW_TONE[dir]}
+      ></of-icon>`;
+    }
     const dataURL = this.getBoatSpriteDataURL(boat);
     if (!dataURL) return html``;
     return html`<img
@@ -360,18 +377,24 @@ export class AttacksDisplay extends LitElement implements Controller {
   }
 
   private outgoingBoatRows(): AttackRow[] {
-    return this.outgoingBoats.map((boat) => ({
-      key: `out-boat-${boat.id()}`,
-      dir: "out",
-      kind: "boat",
-      troops: boat.troops(),
-      name: this.getBoatTargetName(boat),
-      boat,
-      eta: this.getBoatETA(boat),
-      retreating: boat.transportShipState().isRetreating,
-      onGoTo: () => this.eventBus.emit(new GoToUnitEvent(boat)),
-      onCancel: () => this.emitBoatCancelIntent(boat.id()),
-    }));
+    return this.outgoingBoats.map((boat) => {
+      // openfront-light: a troop plane cannot be recalled or retreat.
+      const isPlane = boat.type() === UnitType.TroopPlane;
+      return {
+        key: `out-boat-${boat.id()}`,
+        dir: "out",
+        kind: "boat",
+        troops: boat.troops(),
+        name: this.getBoatTargetName(boat),
+        boat,
+        eta: this.getBoatETA(boat),
+        retreating: isPlane ? false : boat.transportShipState().isRetreating,
+        onGoTo: () => this.eventBus.emit(new GoToUnitEvent(boat)),
+        onCancel: isPlane
+          ? undefined
+          : () => this.emitBoatCancelIntent(boat.id()),
+      };
+    });
   }
 
   private renderRow(row: AttackRow) {
@@ -444,7 +467,7 @@ export class AttacksDisplay extends LitElement implements Controller {
           >
           ${
             row.boat
-              ? this.renderBoatIcon(row.boat)
+              ? this.renderBoatIcon(row.boat, row.dir)
               : html`<of-icon
                   name=${row.dir === "in" ? "shield" : "sword"}
                   size=${ICON_SIZE.lead}

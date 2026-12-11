@@ -1510,6 +1510,17 @@ export class UserSettingModal extends BaseModal {
         @change=${this.handleKeybindChange}
       ></setting-keybind>
 
+      <!-- openfront-light: troop plane (changelog entry 14) -->
+      <setting-keybind
+        action="buildTroopPlane"
+        label=${translateText("user_setting.build_troop_plane")}
+        description=${translateText("user_setting.build_hotkey_desc")}
+        defaultKey=${this.defaultKeybinds.buildTroopPlane}
+        .value=${this.getKeyValue("buildTroopPlane")}
+        .display=${this.getKeyChar("buildTroopPlane")}
+        @change=${this.handleKeybindChange}
+      ></setting-keybind>
+
       <setting-keybind
         action="buildScrollModifier"
         .allowModifiers=${true}

@@ -460,7 +460,9 @@ export class NukeExecution implements Execution {
         type === UnitType.HydrogenBomb ||
         type === UnitType.MIRVWarhead ||
         type === UnitType.MIRV ||
-        type === UnitType.SAMMissile
+        type === UnitType.SAMMissile ||
+        // openfront-light: a troop plane flies over the blast.
+        type === UnitType.TroopPlane
       ) {
         continue;
       }

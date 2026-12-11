@@ -237,6 +237,7 @@ export class PlayerExecution implements Execution {
     largestIndex: number,
     clusterRemoved: Uint8Array,
   ): void {
+    const airheads = this.airheadTiles();
     for (let i = 0; i < clusters.length; i++) {
       if (!this.player.isAlive()) break;
       if (i === largestIndex) continue;
@@ -245,6 +246,12 @@ export class PlayerExecution implements Execution {
         minY = boxes[idx + 1],
         maxX = boxes[idx + 2],
         maxY = boxes[idx + 3];
+      if (
+        airheads !== null &&
+        this.boxHoldsAirhead(airheads, minX, minY, maxX, maxY)
+      ) {
+        continue;
+      }
       if (
         this.classifyCluster(clusters[i], minX, minY, maxX, maxY) &
         CLUSTER_SURROUNDED
@@ -264,6 +271,39 @@ export class PlayerExecution implements Execution {
         }
       }
     }
+  }
+
+  /**
+   * openfront-light (changelog entry 14): the drop tiles of the player's troop
+   * plane landings it still holds. A surrounded enclave would otherwise be
+   * annexed by its surrounder on the next cluster pass, so a landing vanished
+   * as soon as its attack ended or a counter-attack cancelled it. The enclave
+   * around a held drop tile is spared, so the enemy has to take it by attack.
+   * Boat landings never need it: a shore cluster is never "surrounded"
+   * (classifyCluster).
+   */
+  private airheadTiles(): Set<TileRef> | null {
+    this.player.pruneAirheads();
+    const airheads = this.player.airheads();
+    return airheads.length === 0 ? null : new Set(airheads);
+  }
+
+  // Clusters are border tiles, so the drop tile itself may not be in one
+  // once the attack has grown around it; the cluster's bounding box still
+  // encloses it.
+  private boxHoldsAirhead(
+    airheads: Set<TileRef>,
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+  ): boolean {
+    for (const tile of airheads) {
+      const x = this.map.x(tile);
+      const y = this.map.y(tile);
+      if (x >= minX && x <= maxX && y >= minY && y <= maxY) return true;
+    }
+    return false;
   }
 
   private executePinchPass(

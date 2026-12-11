@@ -137,6 +137,14 @@ export class SendBoatAttackIntentEvent implements GameEvent {
   ) {}
 }
 
+// openfront-light: troop plane (changelog entry 14).
+export class SendTroopPlaneIntentEvent implements GameEvent {
+  constructor(
+    public readonly dst: TileRef,
+    public readonly troops: number,
+  ) {}
+}
+
 export class BuildUnitIntentEvent implements GameEvent {
   constructor(
     public readonly unit: UnitType,
@@ -350,6 +358,10 @@ export class Transport {
       this.onSendEmbargoAllIntent(e),
     );
     this.subscribe(BuildUnitIntentEvent, (e) => this.onBuildUnitIntent(e));
+    // openfront-light
+    this.subscribe(SendTroopPlaneIntentEvent, (e) =>
+      this.onSendTroopPlaneIntent(e),
+    );
 
     this.subscribe(PauseGameIntentEvent, (e) => this.onPauseGameIntent(e));
     this.subscribe(SendWinnerEvent, (e) => this.onSendWinnerEvent(e));
@@ -933,6 +945,16 @@ export class Transport {
     if (!this.isSendableTroops("boat", event.troops)) return;
     this.sendIntent({
       type: "boat",
+      troops: event.troops,
+      dst: event.dst,
+    });
+  }
+
+  // openfront-light: troop plane (changelog entry 14).
+  private onSendTroopPlaneIntent(event: SendTroopPlaneIntentEvent) {
+    if (!this.isSendableTroops("troop_plane", event.troops)) return;
+    this.sendIntent({
+      type: "troop_plane",
       troops: event.troops,
       dst: event.dst,
     });

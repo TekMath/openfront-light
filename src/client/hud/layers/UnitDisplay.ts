@@ -29,6 +29,15 @@ import { resolveKeybindLabel, translateText } from "../../Utils";
 import { GameView } from "../../view";
 import { TutorialHighlight, TutorialHighlightEvent } from "../Tutorial";
 
+/**
+ * The units the bar offers: the build menus' plus, in openfront-light, the
+ * troop plane (changelog entry 14), which no build menu lists.
+ */
+const BAR_UNIT_TYPES: readonly PlayerBuildableUnitType[] = [
+  ...BuildMenus.types,
+  UnitType.TroopPlane,
+];
+
 /** Why a unit can or cannot be picked: no gold for it, or something it needs is missing. */
 type BuildState = "ready" | "poor" | "locked";
 
@@ -177,7 +186,7 @@ export class UnitDisplay extends LitElement implements Controller {
     // the onboarding tutorial fires its atom bomb from here on every screen.
     if (this.tutorialMode) this.classList.remove("hidden");
 
-    this.enabledUnitCount = BuildMenus.types.filter((unitType) =>
+    this.enabledUnitCount = BAR_UNIT_TYPES.filter((unitType) =>
       this.isUnitDisplayed(unitType),
     ).length;
     this.allDisabled = this.enabledUnitCount === 0;
@@ -649,7 +658,7 @@ export class UnitDisplay extends LitElement implements Controller {
     const player = this.game?.myPlayer();
     if (!player) return;
     player
-      .buildables(undefined, BuildMenus.types)
+      .buildables(undefined, BAR_UNIT_TYPES)
       .then((buildables) => {
         this.playerBuildables = buildables;
       })
@@ -783,6 +792,15 @@ export class UnitDisplay extends LitElement implements Controller {
               UnitType.MIRV,
               "mirv",
               this.getHotkey("buildMIRV", "Digit0"),
+              needs,
+            )}
+            ${/* openfront-light: troop plane (changelog entry 14) */ ""}
+            ${this.renderUnitItem(
+              "troop-plane",
+              null,
+              UnitType.TroopPlane,
+              "troop_plane",
+              this.getHotkey("buildTroopPlane", "KeyV"),
               needs,
             )}
           </div>

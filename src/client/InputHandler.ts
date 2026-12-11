@@ -142,6 +142,9 @@ export function highlightTypesForUnit(
       return [UnitType.Port];
     case UnitType.MIRV:
       return [UnitType.MissileSilo];
+    // openfront-light: show the SAMs that can shoot the plane down.
+    case UnitType.TroopPlane:
+      return [UnitType.SAMLauncher];
     default:
       return [unitType];
   }
@@ -652,6 +655,8 @@ export class InputHandler {
       "buildHydrogenBomb",
       "buildWarship",
       "buildMIRV",
+      // openfront-light
+      "buildTroopPlane",
     ];
     buildKeybinds = buildKeybinds.map((i: string): string => {
       return this.keybinds[i];
@@ -1908,6 +1913,8 @@ export class InputHandler {
       { key: "buildHydrogenBomb", type: UnitType.HydrogenBomb },
       { key: "buildWarship", type: UnitType.Warship },
       { key: "buildMIRV", type: UnitType.MIRV },
+      // openfront-light
+      { key: "buildTroopPlane", type: UnitType.TroopPlane },
     ];
     for (const { key, type } of buildKeybinds) {
       if (this.keybindMatchesEvent({ code, shiftKey }, this.keybinds[key]))

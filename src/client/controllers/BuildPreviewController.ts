@@ -41,6 +41,7 @@ import type { GhostPreviewData, RangeWarning } from "../render/types";
 import { TransformHandler } from "../TransformHandler";
 import {
   BuildUnitIntentEvent,
+  SendTroopPlaneIntentEvent,
   SendUpgradeStructureIntentEvent,
 } from "../Transport";
 import { UIState } from "../UIState";
@@ -867,6 +868,9 @@ export class BuildPreviewController implements Controller {
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb:
         return this.game.config().nukeMagnitudes(u.type).outer;
+      // openfront-light: the troop plane's drop zone.
+      case UnitType.TroopPlane:
+        return this.game.config().troopPlaneDropRadius();
       case UnitType.Factory:
         return this.game.config().trainStationMaxRange();
       case UnitType.DefensePost:
@@ -1191,6 +1195,19 @@ export class BuildPreviewController implements Controller {
           this.uiState.upgradeMultiplier || 1,
         ),
       );
+      this.removeGhostStructure();
+    } else if (unit.canBuild !== false && unit.type === UnitType.TroopPlane) {
+      // openfront-light (changelog entry 14): the plane carries the attack
+      // ratio's share of the troops, like a boat; it is not a construction.
+      const myPlayer = this.game.myPlayer();
+      if (myPlayer) {
+        this.eventBus.emit(
+          new SendTroopPlaneIntentEvent(
+            targetTile,
+            myPlayer.troops() * this.uiState.attackRatio,
+          ),
+        );
+      }
       this.removeGhostStructure();
     } else if (unit.canBuild !== false) {
       const unitType = unit.type;

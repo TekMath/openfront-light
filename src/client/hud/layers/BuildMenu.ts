@@ -22,6 +22,7 @@ import {
 import { TransformHandler } from "../../TransformHandler";
 import {
   BuildUnitIntentEvent,
+  SendTroopPlaneIntentEvent,
   SendUpgradeStructureIntentEvent,
 } from "../../Transport";
 import { UIState } from "../../UIState";
@@ -37,6 +38,8 @@ const atomBombIcon = assetUrl("images/NukeIconWhite.svg");
 const portIcon = assetUrl("images/PortIcon.svg");
 const samlauncherIcon = assetUrl("images/SamLauncherIconWhite.svg");
 const shieldIcon = assetUrl("images/ShieldIconWhite.svg");
+// openfront-light: troop plane (changelog entry 14).
+const troopPlaneIcon = assetUrl("images/TroopPlaneIconWhite.svg");
 
 export interface BuildItemDisplay {
   unitType: PlayerBuildableUnitType;
@@ -67,6 +70,15 @@ const buildTable: BuildItemDisplay[][] = [
       icon: hydrogenBombIcon,
       description: "build_menu.desc.hydrogen_bomb",
       key: "unit_type.hydrogen_bomb",
+      countable: false,
+    },
+    // openfront-light: offered by the radial attack menu too, where the
+    // bottom bar is hidden (small screens).
+    {
+      unitType: UnitType.TroopPlane,
+      icon: troopPlaneIcon,
+      description: "build_menu.desc.troop_plane",
+      key: "unit_type.troop_plane",
       countable: false,
     },
     {
@@ -384,6 +396,15 @@ export class BuildMenu extends LitElement implements Controller {
   }
 
   public sendBuildOrUpgrade(buildableUnit: BuildableUnit, tile: TileRef): void {
+    // openfront-light: a troop plane carries the attack ratio's troops.
+    if (
+      buildableUnit.type === UnitType.TroopPlane &&
+      buildableUnit.canBuild !== false
+    ) {
+      sendTroopPlane(this.eventBus, this.game, this.uiState, tile);
+      this.hideMenu();
+      return;
+    }
     if (buildableUnit.canUpgrade !== false && !this.uiState.preventStacking) {
       this.eventBus.emit(
         new SendUpgradeStructureIntentEvent(
@@ -514,4 +535,24 @@ export class BuildMenu extends LitElement implements Controller {
   get isVisible() {
     return !this._hidden;
   }
+}
+
+/**
+ * openfront-light (changelog entry 14): sends a troop plane to `tile` with
+ * the attack ratio's share of the troops, as the bottom bar does.
+ */
+export function sendTroopPlane(
+  eventBus: EventBus,
+  game: GameView,
+  uiState: UIState | undefined,
+  tile: TileRef,
+): void {
+  const myPlayer = game.myPlayer();
+  if (!myPlayer || !uiState) return;
+  eventBus.emit(
+    new SendTroopPlaneIntentEvent(
+      tile,
+      myPlayer.troops() * uiState.attackRatio,
+    ),
+  );
 }

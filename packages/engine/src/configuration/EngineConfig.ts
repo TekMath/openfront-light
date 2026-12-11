@@ -364,6 +364,9 @@ export class EngineConfig extends Config {
         return this.costWrapper(() => 750_000, UnitType.AtomBomb);
       case UnitType.HydrogenBomb:
         return this.costWrapper(() => 5_000_000, UnitType.HydrogenBomb);
+      // openfront-light: flat 1M per plane.
+      case UnitType.TroopPlane:
+        return this.costWrapper(() => 1_000_000, UnitType.TroopPlane);
       case UnitType.MIRV:
         return (game: Game, player: Player) => {
           if (
@@ -695,6 +698,9 @@ export class EngineConfig extends Config {
         return 15;
       case UnitType.MIRVWarhead:
         return 22;
+      // openfront-light: the troop plane is slower than a missile.
+      case UnitType.TroopPlane:
+        return 4;
     }
     throw new Error(`Unknown nuke type: ${unitType}`);
   }

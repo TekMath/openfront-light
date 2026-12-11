@@ -126,7 +126,8 @@ describe("mobile UnitDisplay layout", () => {
       expect(grid?.classList.contains("lg:auto-cols-max")).toBe(true);
       expect(grid?.classList.contains("side-bar:grid-flow-row")).toBe(true);
       expect(grid?.classList.contains("side-bar:grid-cols-1")).toBe(true);
-      expect(grid?.children).toHaveLength(10);
+      // openfront-light: the build menus' 10 units plus the troop plane.
+      expect(grid?.children).toHaveLength(11);
     } finally {
       display.remove();
     }
@@ -138,7 +139,8 @@ describe("mobile UnitDisplay layout", () => {
       await display.updateComplete;
 
       const grid = display.querySelector<HTMLElement>(".unit-display-grid");
-      expect(grid?.children).toHaveLength(BuildMenus.types.length - 1);
+      // openfront-light: + 1 for the troop plane, - 1 for the disabled city.
+      expect(grid?.children).toHaveLength(BuildMenus.types.length);
     } finally {
       display.remove();
     }
@@ -1400,7 +1402,8 @@ describe("UnitDisplay tiles", () => {
       await display.updateComplete;
 
       const tiles = display.querySelectorAll('[role="button"]');
-      expect(tiles).toHaveLength(BuildMenus.types.length);
+      // openfront-light: + 1 for the troop plane.
+      expect(tiles).toHaveLength(BuildMenus.types.length + 1);
       // The label replaces the tile's own text, so it carries the count.
       expect(tiles[0].getAttribute("aria-label")).toBe("unit_type.city, 0");
       const pressed = [...tiles].filter(
@@ -1491,7 +1494,8 @@ describe("UnitDisplay tiles", () => {
       const items = [
         ...(display.querySelector(".unit-display-grid")?.children ?? []),
       ];
-      expect(items).toHaveLength(BuildMenus.types.length - 1);
+      // openfront-light: + 1 for the troop plane, - 1 for the disabled factory.
+      expect(items).toHaveLength(BuildMenus.types.length);
       for (const item of items) {
         expect(item.firstElementChild?.getAttribute("role")).toBe("button");
       }

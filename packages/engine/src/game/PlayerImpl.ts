@@ -152,6 +152,8 @@ export class PlayerImpl implements Player {
 
   markedTraitorTick = -1;
   markedDoomsdayClockTick = -1;
+  /** openfront-light: troop plane drop tiles, see Player.airheads(). */
+  private _airheads: TileRef[] = [];
   /** Tick territory rot last took land from this player (-1 = never). */
   private rottedAtTick = -1;
   private _betrayalCount: number = 0;
@@ -1639,6 +1641,8 @@ export class PlayerImpl implements Player {
         return this.tradeShipSpawn(targetTile);
       case UnitType.Train:
         return this.landBasedUnitSpawn(targetTile);
+      case UnitType.TroopPlane:
+        return this.troopPlaneSpawn(targetTile);
       case UnitType.MissileSilo:
       case UnitType.DefensePost:
       case UnitType.SAMLauncher:
@@ -1700,6 +1704,42 @@ export class PlayerImpl implements Player {
         mg.manhattanDist(a.tile(), tile) - mg.manhattanDist(b.tile(), tile),
     );
     return readySilos[0]?.tile() ?? false;
+  }
+
+  /**
+   * openfront-light: where a troop plane bound for `tile` takes off, or false
+   * when it cannot go there. The target must be land the player could attack
+   * (not its own, not a friend's, not an immune player's). The plane takes
+   * off from the player's border tile closest to the target, so it needs no
+   * building.
+   */
+  troopPlaneSpawn(tile: TileRef): TileRef | false {
+    const mg = this.mg;
+    if (mg.isSpawnImmunityActive()) {
+      return false;
+    }
+    if (!mg.isLand(tile) || mg.isImpassable(tile)) {
+      return false;
+    }
+    const owner = mg.owner(tile);
+    if (owner === this) {
+      return false;
+    }
+    if (owner.isPlayer() && !this.canAttackPlayer(owner)) {
+      return false;
+    }
+    let best: TileRef | false = false;
+    let bestDist = Infinity;
+    // TileSet iteration order is part of the deterministic state, so ties
+    // resolve the same way on every client.
+    for (const border of this.borderTiles()) {
+      const dist = mg.euclideanDistSquared(border, tile);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = border;
+      }
+    }
+    return best;
   }
 
   portSpawn(tile: TileRef, validTiles: TileRef[] | null): TileRef | false {
@@ -1975,6 +2015,21 @@ export class PlayerImpl implements Player {
     }
   }
 
+  airheads(): readonly TileRef[] {
+    return this._airheads;
+  }
+
+  addAirhead(tile: TileRef): void {
+    if (!this._airheads.includes(tile)) this._airheads.push(tile);
+  }
+
+  pruneAirheads(): void {
+    if (this._airheads.length === 0) return;
+    this._airheads = this._airheads.filter(
+      (t) => this.mg.ownerID(t) === this._smallID,
+    );
+  }
+
   bestTransportShipSpawn(targetTile: TileRef): TileRef | false {
     return bestShoreDeploymentSource(this.mg, this, targetTile) ?? false;
   }
@@ -2049,6 +2104,9 @@ export class PlayerImpl implements Player {
       numUnitsConstructed: Object.entries(this.numUnitsConstructed).map(
         ([type, n]) => [type as UnitType, n],
       ),
+      // openfront-light: only written when set, so snapshots of games
+      // without a troop plane stay byte-identical to upstream's.
+      ...(this._airheads.length > 0 ? { airheads: [...this._airheads] } : {}),
     };
   }
 
@@ -2123,6 +2181,7 @@ export class PlayerImpl implements Player {
         }
       : (box as null);
     this.numUnitsConstructed = Object.fromEntries(s.numUnitsConstructed);
+    this._airheads = [...(s.airheads ?? [])];
     this.nearbyMemo = null;
   }
 }
@@ -2198,6 +2257,8 @@ export const PlayerSnapshot = snapshotType({
       .nullable()
       .optional(),
     numUnitsConstructed: z.array(z.tuple([UnitTypeSchema, zInt()])),
+    // openfront-light: optional, so snapshots without it still load.
+    airheads: z.array(zTile()).optional(),
   }),
 });
 export type PlayerState = z.infer<typeof PlayerSnapshot.schema>;

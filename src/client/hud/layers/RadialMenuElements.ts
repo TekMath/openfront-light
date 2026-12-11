@@ -19,7 +19,12 @@ import { assetUrl } from "@openfront/shared/AssetUrls";
 import { UIState } from "../../UIState";
 import { translateText } from "../../Utils";
 import { GameView, PlayerView } from "../../view";
-import { BuildItemDisplay, BuildMenu, flattenedBuildTable } from "./BuildMenu";
+import {
+  BuildItemDisplay,
+  BuildMenu,
+  flattenedBuildTable,
+  sendTroopPlane,
+} from "./BuildMenu";
 import { ChatIntegration } from "./ChatIntegration";
 import { EmojiTable } from "./EmojiTable";
 import { PlayerActionHandler } from "./PlayerActionHandler";
@@ -390,6 +395,15 @@ const infoMenuElement: MenuElement = {
   },
 };
 
+/**
+ * The attack submenu's units: the build menus' attacks plus, in
+ * openfront-light, the troop plane (changelog entry 14).
+ */
+const RADIAL_ATTACKS: ReadonlySet<PlayerBuildableUnitType> = new Set([
+  ...BuildableAttacks.types,
+  UnitType.TroopPlane,
+]);
+
 function getAllEnabledUnits(
   myPlayer: boolean,
   config: Config,
@@ -406,7 +420,7 @@ function getAllEnabledUnits(
   if (myPlayer) {
     Structures.types.forEach(addIfEnabled);
   } else {
-    BuildableAttacks.types.forEach(addIfEnabled);
+    RADIAL_ATTACKS.forEach(addIfEnabled);
   }
 
   return units;
@@ -427,8 +441,8 @@ function createMenuElements(
       (item) =>
         unitTypes.has(item.unitType) &&
         (filterType === "attack"
-          ? BuildableAttacks.has(item.unitType)
-          : !BuildableAttacks.has(item.unitType)),
+          ? RADIAL_ATTACKS.has(item.unitType)
+          : !RADIAL_ATTACKS.has(item.unitType)),
     )
     .map((item: BuildItemDisplay) => {
       return {
@@ -566,6 +580,17 @@ function createMenuElements(
           }
           if (params.buildMenu.canBuildOrUpgrade(item)) {
             if (
+              buildableUnit.type === UnitType.TroopPlane &&
+              buildableUnit.canBuild !== false
+            ) {
+              // openfront-light: carries the attack ratio's troops.
+              sendTroopPlane(
+                params.eventBus,
+                params.game,
+                params.uiState,
+                params.tile,
+              );
+            } else if (
               buildableUnit.canUpgrade !== false &&
               !params.uiState?.preventStacking
             ) {

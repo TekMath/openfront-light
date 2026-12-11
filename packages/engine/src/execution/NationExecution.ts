@@ -39,6 +39,8 @@ import { NationEmojiBehavior } from "./nation/NationEmojiBehavior";
 import { NationMIRVBehavior } from "./nation/NationMIRVBehavior";
 import { NationNukeBehavior } from "./nation/NationNukeBehavior";
 import { NationStructureBehavior } from "./nation/NationStructureBehavior";
+// openfront-light: troop plane (changelog entry 14).
+import { NationTroopPlaneBehavior } from "./nation/NationTroopPlaneBehavior";
 import { NationWarshipBehavior } from "./nation/NationWarshipBehavior";
 import { tutorialCollapse } from "./nation/TutorialCollapse";
 import { tutorialSilo, tutorialWarship } from "./nation/TutorialSilo";
@@ -267,6 +269,9 @@ export class NationExecution implements Execution {
     this.attackBehavior.maybeAttack();
     this.warshipBehavior.counterWarshipInfestation();
     this.nukeBehavior.maybeSendNuke();
+    // openfront-light: last, so the upstream behaviours run exactly as before.
+    // Stateless, so made per call: no field, nothing in the snapshot.
+    new NationTroopPlaneBehavior(this.mg, this.player).maybeSendTroopPlane();
   }
 
   private initializeBehaviors(): void {

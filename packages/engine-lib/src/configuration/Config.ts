@@ -255,6 +255,7 @@ export class Config {
       case UnitType.MIRVWarhead:
       case UnitType.TradeShip:
       case UnitType.Train:
+      case UnitType.TroopPlane:
         info = {};
         break;
       default:
@@ -414,6 +415,13 @@ export class Config {
     }
 
     return Math.min(player.troops() + toAdd, max) - player.troops();
+  }
+
+  // openfront-light: radius (in tiles) of the troop plane's drop zone, shown
+  // by the client's placement preview. The troops land on its centre and
+  // their attack spreads out from there.
+  troopPlaneDropRadius(): number {
+    return 5;
   }
 
   nukeMagnitudes(unitType: UnitType): NukeMagnitude {
