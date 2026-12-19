@@ -12,6 +12,15 @@ The one exception is translation files: `resources/lang/*.json` other than `en.j
 
 This checkout is **openfront-light**, a stripped-down fork of OpenFront meant to be self-hosted on a **private, non-public server**. It runs without the closed-source API, so everything that only makes sense on openfront.io (public matchmaking, ads, accounts, store, clans, leaderboards) is removed or hidden. The rest of this file describes upstream OpenFront; where it conflicts with this section, this section wins.
 
+### Rule: only light changes belong here
+
+openfront-light stays a neutral base that anyone can self-host: the same game as upstream OpenFront, only lighter. Before adding anything, check that it fits.
+
+- **Belongs here**: removing or hiding upstream features that need the closed-source API, optimisations (size, memory, startup, build), the light image and tarball, self-hosting and CI fixes, the prebuilt map selection, and upstream merges.
+- **Does not belong here**: anything that changes or adds to the game itself (new weapons or units, balance, rules, AI behaviour, their UI), and anything specific to one server, team or organisation. Put those in a separate fork of this repository, which merges `main` from here. Do not name such forks in this repository, and never merge them back.
+
+If a request adds gameplay, say so and ask which repository it is for before committing or pushing.
+
 ### Rule: document every modification here
 
 **Every change made to this repository must be recorded in the changelog below, in the same commit as the change.** This applies to Claude and to any other agent or contributor. For each entry, give what was changed, why, and which files it touches, so a future upstream merge can tell a deliberate divergence from a bug. Also mark the code itself with an `openfront-light:` comment at each divergence from upstream, so `grep -rn "openfront-light:"` finds them all.
